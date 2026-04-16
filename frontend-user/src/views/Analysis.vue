@@ -18,7 +18,118 @@
     
     <!-- 分析报告 -->
     <div class="report-section" v-if="report.hasData">
-      <!-- 概览卡片 -->
+      <!-- 周环比对比 -->
+    <div class="comparison-section card" v-if="weekComparison">
+      <div v-if="!weekComparison.hasData" class="comparison-empty">
+        <el-icon><DataAnalysis /></el-icon>
+        <p>暂无足够的历史数据进行周环比对比</p>
+      </div>
+      
+      <template v-else>
+      <div class="comparison-header">
+        <h3 class="section-title">
+          <el-icon><TrendCharts /></el-icon>
+          周环比对比
+        </h3>
+        <div class="date-range-info">
+          <span class="date-label">本周 {{ weekComparison.currentWeekStart }} ~ {{ weekComparison.currentWeekEnd }}</span>
+          <span class="vs">VS</span>
+          <span class="date-label">上周 {{ weekComparison.lastWeekStart }} ~ {{ weekComparison.lastWeekEnd }}</span>
+        </div>
+      </div>
+      
+      <div class="comparison-items">
+        <div class="comparison-item">
+          <div class="item-header">
+            <span class="item-label">总睡眠时长</span>
+            <span 
+              class="change-tag"
+              :class="{
+                'increase': weekComparison.totalDuration.changeDirection === 1,
+                'decrease': weekComparison.totalDuration.changeDirection === -1,
+                'flat': weekComparison.totalDuration.changeDirection === 0
+              }"
+            >
+              <span v-if="weekComparison.totalDuration.changeDirection === 1">+{{ weekComparison.totalDuration.changeValue }}m (+{{ weekComparison.totalDuration.changeRate }}%)</span>
+              <span v-if="weekComparison.totalDuration.changeDirection === -1">{{ weekComparison.totalDuration.changeValue }}m ({{ weekComparison.totalDuration.changeRate }}%)</span>
+              <span v-if="weekComparison.totalDuration.changeDirection === 0">持平</span>
+            </span>
+          </div>
+          <div class="item-content">
+            <div class="current-value">
+              <span class="value">{{ Math.round(weekComparison.totalDuration.currentValue / 60) }}h{{ Math.round(weekComparison.totalDuration.currentValue % 60) }}m</span>
+              <span class="sub-label">本周</span>
+            </div>
+            <div class="divider"></div>
+            <div class="last-value">
+              <span class="value">{{ Math.round(weekComparison.totalDuration.lastValue / 60) }}h{{ Math.round(weekComparison.totalDuration.lastValue % 60) }}m</span>
+              <span class="sub-label">上周</span>
+            </div>
+       </div>
+       </template>
+     </div>
+        
+        <div class="comparison-item">
+          <div class="item-header">
+            <span class="item-label">深睡比例</span>
+            <span 
+              class="change-tag"
+              :class="{
+                'increase': weekComparison.deepSleepRatio.changeDirection === 1,
+                'decrease': weekComparison.deepSleepRatio.changeDirection === -1,
+                'flat': weekComparison.deepSleepRatio.changeDirection === 0
+              }"
+            >
+              <span v-if="weekComparison.deepSleepRatio.changeDirection === 1">+{{ weekComparison.deepSleepRatio.changeValue }}% (+{{ weekComparison.deepSleepRatio.changeRate }}%)</span>
+              <span v-if="weekComparison.deepSleepRatio.changeDirection === -1">{{ weekComparison.deepSleepRatio.changeValue }}% ({{ weekComparison.deepSleepRatio.changeRate }}%)</span>
+              <span v-if="weekComparison.deepSleepRatio.changeDirection === 0">持平</span>
+            </span>
+          </div>
+          <div class="item-content">
+            <div class="current-value">
+              <span class="value">{{ weekComparison.deepSleepRatio.currentValue.toFixed(1) }}%</span>
+              <span class="sub-label">本周</span>
+            </div>
+            <div class="divider"></div>
+            <div class="last-value">
+              <span class="value">{{ weekComparison.deepSleepRatio.lastValue.toFixed(1) }}%</span>
+              <span class="sub-label">上周</span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="comparison-item">
+          <div class="item-header">
+            <span class="item-label">质量评分</span>
+            <span 
+              class="change-tag"
+              :class="{
+                'increase': weekComparison.qualityScore.changeDirection === 1,
+                'decrease': weekComparison.qualityScore.changeDirection === -1,
+                'flat': weekComparison.qualityScore.changeDirection === 0
+              }"
+            >
+              <span v-if="weekComparison.qualityScore.changeDirection === 1">+{{ weekComparison.qualityScore.changeValue }} (+{{ weekComparison.qualityScore.changeRate }}%)</span>
+              <span v-if="weekComparison.qualityScore.changeDirection === -1">{{ weekComparison.qualityScore.changeValue }} ({{ weekComparison.qualityScore.changeRate }}%)</span>
+              <span v-if="weekComparison.qualityScore.changeDirection === 0">持平</span>
+            </span>
+          </div>
+          <div class="item-content">
+            <div class="current-value">
+              <span class="value">{{ weekComparison.qualityScore.currentValue.toFixed(1) }}</span>
+              <span class="sub-label">本周</span>
+            </div>
+            <div class="divider"></div>
+            <div class="last-value">
+              <span class="value">{{ weekComparison.qualityScore.lastValue.toFixed(1) }}</span>
+              <span class="sub-label">上周</span>
+            </div>
+          </div>
+       </div>
+       </template>
+     </div>
+     
+     <!-- 概览卡片 -->
       <div class="overview-cards">
         <div class="overview-card card">
           <div class="card-icon" style="background: linear-gradient(135deg, #7c4dff, #536dfe)">
@@ -137,7 +248,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { getAnalysisReport, getWeekTrend, getMonthTrend, getFactorAnalysis } from '@/api/sleep'
+import { getAnalysisReport, getWeekTrend, getMonthTrend, getFactorAnalysis, getWeekOverWeekComparison } from '@/api/sleep'
 import * as echarts from 'echarts'
 import dayjs from 'dayjs'
 
@@ -150,6 +261,7 @@ const report = ref({ hasData: false })
 const factorAnalysis = ref({ hasData: false })
 const trendType = ref('week')
 const trendData = ref([])
+const weekComparison = ref(null)
 
 const distributionChartRef = ref()
 const stageChartRef = ref()
@@ -393,16 +505,18 @@ function initFactorChart() {
 
 async function loadData() {
   try {
-    const [reportRes, factorRes] = await Promise.all([
+    const [reportRes, factorRes, comparisonRes] = await Promise.allSettled([
       getAnalysisReport({
         startDate: dateRange.value[0],
         endDate: dateRange.value[1]
       }),
-      getFactorAnalysis()
+      getFactorAnalysis(),
+      getWeekOverWeekComparison()
     ])
     
-    report.value = reportRes.data || { hasData: false }
-    factorAnalysis.value = factorRes.data || { hasData: false }
+    report.value = reportRes.status === 'fulfilled' ? (reportRes.value.data || { hasData: false }) : { hasData: false }
+    factorAnalysis.value = factorRes.status === 'fulfilled' ? (factorRes.value.data || { hasData: false }) : { hasData: false }
+    weekComparison.value = comparisonRes.status === 'fulfilled' ? comparisonRes.value.data : null
     
     if (report.value.hasData) {
       setTimeout(() => {
@@ -496,8 +610,142 @@ onUnmounted(() => {
     }
     
     .label {
-      font-size: $font-size-xs;
+    font-size: $font-size-xs;
+    color: $text-muted;
+  }
+}
+
+.comparison-section {
+  margin-bottom: $spacing-lg;
+  padding: $spacing-lg;
+  
+  .comparison-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: $spacing-xl 0;
+    color: $text-muted;
+    
+    .el-icon {
+      font-size: 48px;
+      margin-bottom: $spacing-md;
+      opacity: 0.5;
+    }
+    
+    p {
+      font-size: $font-size-sm;
+      margin: 0;
+    }
+  }
+  
+  .comparison-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: $spacing-lg;
+    
+    .section-title {
+      margin: 0;
+    }
+    
+    .date-range-info {
+      display: flex;
+      align-items: center;
+      gap: $spacing-md;
+      font-size: $font-size-sm;
       color: $text-muted;
+      
+      .vs {
+        font-weight: 700;
+        color: $primary-color;
+      }
+    }
+  }
+  
+  .comparison-items {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: $spacing-lg;
+    
+    @media (max-width: $breakpoint-sm) {
+      grid-template-columns: 1fr;
+    }
+    
+    .comparison-item {
+      display: flex;
+      flex-direction: column;
+      gap: $spacing-md;
+      padding: $spacing-md;
+      background: $bg-secondary;
+      border-radius: $radius-md;
+      
+      .item-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        
+        .item-label {
+          font-size: $font-size-sm;
+          color: $text-muted;
+          font-weight: 500;
+        }
+        
+        .change-tag {
+          padding: 2px 8px;
+          border-radius: $radius-sm;
+          font-size: $font-size-xs;
+          font-weight: 600;
+          
+          &.increase {
+            background: rgba(76, 175, 80, 0.1);
+            color: #4caf50;
+          }
+          
+          &.decrease {
+            background: rgba(244, 67, 54, 0.1);
+            color: #f44336;
+          }
+          
+          &.flat {
+            background: rgba(158, 158, 158, 0.1);
+            color: #9e9e9e;
+          }
+        }
+      }
+      
+      .item-content {
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+        
+        .current-value,
+        .last-value {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 4px;
+          
+          .value {
+            font-size: $font-size-xl;
+            font-weight: 700;
+            color: $text-primary;
+          }
+          
+          .sub-label {
+            font-size: $font-size-xs;
+            color: $text-muted;
+          }
+        }
+        
+        .divider {
+          width: 1px;
+          height: 40px;
+          background: $border-color;
+        }
+      }
+    }
+  }
     }
   }
 }

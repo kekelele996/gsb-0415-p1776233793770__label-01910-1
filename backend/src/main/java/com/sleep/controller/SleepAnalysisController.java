@@ -2,6 +2,7 @@ package com.sleep.controller;
 
 import com.sleep.common.Result;
 import com.sleep.service.SleepAnalysisService;
+import com.sleep.vo.WeeklyComparisonVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
@@ -42,5 +43,14 @@ public class SleepAnalysisController {
     @GetMapping("/correlation")
     public Result<List<Map<String, Object>>> getCorrelationData() {
         return Result.success(sleepAnalysisService.getCorrelationData());
+    }
+    
+    /**
+     * 获取周环比对比数据
+     * @return 周环比对比结果，包含总睡眠时长、深睡比例、质量评分的对比数据
+     */
+    @GetMapping("/comparison/week")
+    public Result<WeeklyComparisonVO> getWeekOverWeekComparison() {
+        return Result.success(sleepAnalysisService.getWeekOverWeekComparison());
     }
 }
