@@ -51,6 +51,102 @@
         </div>
       </div>
       
+      <!-- 周环比对比 -->
+      <section class="comparison-section">
+        <h3 class="section-title">
+          <el-icon><TrendingUp /></el-icon>
+          周环比对比
+          <span class="week-range" v-if="weeklyComparison.currentWeekStart">
+            ({{ formatDateRange(weeklyComparison) }})
+          </span>
+        </h3>
+        <div class="comparison-cards">
+          <div class="comparison-card card">
+            <div class="card-header">
+              <span class="label">总睡眠时长</span>
+              <span class="icon-clock">
+                <el-icon><Clock /></el-icon>
+              </span>
+            </div>
+            <div class="card-body">
+              <div class="current-value">
+                {{ formatDuration(weeklyComparison.totalDuration?.currentValue) }}
+              </div>
+              <div class="change-info" v-if="weeklyComparison.totalDuration?.changeValue != null && weeklyComparison.totalDuration?.previousValue != null">
+                <span :class="['change-badge', { positive: weeklyComparison.totalDuration.isPositive, negative: !weeklyComparison.totalDuration.isPositive }]">
+                  <el-icon v-if="weeklyComparison.totalDuration.isPositive"><ArrowUp /></el-icon>
+                  <el-icon v-else><ArrowDown /></el-icon>
+                  {{ Math.abs(weeklyComparison.totalDuration.changeRate) }}%
+                </span>
+                <span class="change-text">
+                  较上周{{ weeklyComparison.totalDuration.isPositive ? '增加' : '减少' }}
+                  {{ formatDuration(Math.abs(weeklyComparison.totalDuration.changeValue)) }}
+                </span>
+              </div>
+              <div class="previous-value" v-else-if="weeklyComparison.totalDuration?.previousValue != null">
+                上周: {{ formatDuration(weeklyComparison.totalDuration.previousValue) }}
+              </div>
+            </div>
+          </div>
+          
+          <div class="comparison-card card">
+            <div class="card-header">
+              <span class="label">深睡比例</span>
+              <span class="icon-moon">
+                <el-icon><Moon /></el-icon>
+              </span>
+            </div>
+            <div class="card-body">
+              <div class="current-value">
+                {{ weeklyComparison.deepSleepRatio?.currentValue || '--' }}%
+              </div>
+              <div class="change-info" v-if="weeklyComparison.deepSleepRatio?.changeValue != null && weeklyComparison.deepSleepRatio?.previousValue != null">
+                <span :class="['change-badge', { positive: weeklyComparison.deepSleepRatio.isPositive, negative: !weeklyComparison.deepSleepRatio.isPositive }]">
+                  <el-icon v-if="weeklyComparison.deepSleepRatio.isPositive"><ArrowUp /></el-icon>
+                  <el-icon v-else><ArrowDown /></el-icon>
+                  {{ Math.abs(weeklyComparison.deepSleepRatio.changeRate) }}%
+                </span>
+                <span class="change-text">
+                  较上周{{ weeklyComparison.deepSleepRatio.isPositive ? '上升' : '下降' }}
+                  {{ Math.abs(weeklyComparison.deepSleepRatio.changeValue) }}%
+                </span>
+              </div>
+              <div class="previous-value" v-else-if="weeklyComparison.deepSleepRatio?.previousValue != null">
+                上周: {{ weeklyComparison.deepSleepRatio.previousValue }}%
+              </div>
+            </div>
+          </div>
+          
+          <div class="comparison-card card">
+            <div class="card-header">
+              <span class="label">质量评分</span>
+              <span class="icon-star">
+                <el-icon><Star /></el-icon>
+              </span>
+            </div>
+            <div class="card-body">
+              <div class="current-value">
+                {{ weeklyComparison.qualityScore?.currentValue || '--' }}分
+              </div>
+              <div class="change-info" v-if="weeklyComparison.qualityScore?.changeValue != null && weeklyComparison.qualityScore?.previousValue != null">
+                <span :class="['change-badge', { positive: weeklyComparison.qualityScore.isPositive, negative: !weeklyComparison.qualityScore.isPositive }]">
+                  <el-icon v-if="weeklyComparison.qualityScore.isPositive"><ArrowUp /></el-icon>
+                  <el-icon v-else><ArrowDown /></el-icon>
+                  {{ Math.abs(weeklyComparison.qualityScore.changeRate) }}%
+                </span>
+                <span class="change-text">
+                  较上周{{ weeklyComparison.qualityScore.isPositive ? '提高' : '降低' }}
+                  {{ Math.abs(weeklyComparison.qualityScore.changeValue) }}分
+                </span>
+              </div>
+              <div class="previous-value" v-else-if="weeklyComparison.qualityScore?.previousValue != null">
+                上周: {{ weeklyComparison.qualityScore.previousValue }}分
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      
       <!-- 睡眠质量分布 -->
       <section class="chart-section">
         <h3 class="section-title">
@@ -137,9 +233,25 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { getAnalysisReport, getWeekTrend, getMonthTrend, getFactorAnalysis } from '@/api/sleep'
+import { getAnalysisReport, getWeekTrend, getMonthTrend, getFactorAnalysis, getWeeklyComparison } from '@/api/sleep'
 import * as echarts from 'echarts'
 import dayjs from 'dayjs'
+import {
+  Star,
+  Clock,
+  Calendar,
+  TrendingUp,
+  ArrowUp,
+  ArrowDown,
+  Moon,
+  PieChart,
+  DataLine,
+  TrendCharts,
+  Connection,
+  Promotion,
+  InfoFilled,
+  DataAnalysis
+} from '@element-plus/icons-vue'
 
 const dateRange = ref([
   dayjs().subtract(30, 'day').format('YYYY-MM-DD'),
@@ -148,6 +260,7 @@ const dateRange = ref([
 
 const report = ref({ hasData: false })
 const factorAnalysis = ref({ hasData: false })
+const weeklyComparison = ref({})
 const trendType = ref('week')
 const trendData = ref([])
 
@@ -166,6 +279,13 @@ function formatDuration(minutes) {
   const hours = Math.floor(minutes / 60)
   const mins = Math.round(minutes % 60)
   return `${hours}h${mins}m`
+}
+
+function formatDateRange(data) {
+  if (!data || !data.currentWeekStart || !data.currentWeekEnd) return ''
+  const start = dayjs(data.currentWeekStart).format('MM/DD')
+  const end = dayjs(data.currentWeekEnd).format('MM/DD')
+  return `${start}-${end}`
 }
 
 function initDistributionChart() {
@@ -393,16 +513,18 @@ function initFactorChart() {
 
 async function loadData() {
   try {
-    const [reportRes, factorRes] = await Promise.all([
+    const [reportRes, factorRes, weeklyRes] = await Promise.all([
       getAnalysisReport({
         startDate: dateRange.value[0],
         endDate: dateRange.value[1]
       }),
-      getFactorAnalysis()
+      getFactorAnalysis(),
+      getWeeklyComparison()
     ])
     
     report.value = reportRes.data || { hasData: false }
     factorAnalysis.value = factorRes.data || { hasData: false }
+    weeklyComparison.value = weeklyRes.data || {}
     
     if (report.value.hasData) {
       setTimeout(() => {
@@ -593,6 +715,110 @@ onUnmounted(() => {
   p {
     color: $text-muted;
     margin-bottom: $spacing-lg;
+  }
+}
+
+.comparison-section {
+  margin-bottom: $spacing-lg;
+  
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: $spacing-xs;
+    font-size: $font-size-lg;
+    font-weight: 600;
+    color: $text-primary;
+    margin-bottom: $spacing-md;
+    
+    .el-icon {
+      color: $primary-light;
+    }
+    
+    .week-range {
+      font-size: $font-size-sm;
+      font-weight: normal;
+      color: $text-muted;
+      margin-left: $spacing-xs;
+    }
+  }
+  
+  .comparison-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: $spacing-md;
+    
+    @media (max-width: $breakpoint-sm) {
+      grid-template-columns: 1fr;
+    }
+  }
+  
+  .comparison-card {
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: $spacing-md;
+      
+      .label {
+        font-size: $font-size-sm;
+        color: $text-muted;
+      }
+      
+      .el-icon {
+        font-size: 20px;
+        color: $primary-light;
+      }
+    }
+    
+    .card-body {
+      .current-value {
+        font-size: $font-size-xxl;
+        font-weight: 700;
+        color: $text-primary;
+        margin-bottom: $spacing-sm;
+      }
+      
+      .change-info {
+        display: flex;
+        align-items: center;
+        gap: $spacing-sm;
+        margin-bottom: $spacing-xs;
+        
+        .change-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 2px;
+          padding: 2px 8px;
+          border-radius: $radius-sm;
+          font-size: $font-size-xs;
+          font-weight: 600;
+          
+          &.positive {
+            background: rgba(76, 175, 80, 0.15);
+            color: $success-color;
+          }
+          
+          &.negative {
+            background: rgba(244, 67, 54, 0.15);
+            color: $error-color;
+          }
+          
+          .el-icon {
+            font-size: 12px;
+          }
+        }
+        
+        .change-text {
+          font-size: $font-size-xs;
+          color: $text-muted;
+        }
+      }
+      
+      .previous-value {
+        font-size: $font-size-xs;
+        color: $text-muted;
+      }
+    }
   }
 }
 </style>

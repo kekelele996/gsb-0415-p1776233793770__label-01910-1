@@ -45,3 +45,7 @@ export function getFactorAnalysis() {
 export function getCorrelationData() {
   return request.get('/analysis/correlation')
 }
+
+export function getWeeklyComparison() {
+  return request.get('/analysis/weekly-comparison')
+}
