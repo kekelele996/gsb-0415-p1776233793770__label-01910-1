@@ -2,6 +2,7 @@ package com.sleep.controller;
 
 import com.sleep.common.Result;
 import com.sleep.service.SleepAnalysisService;
+import com.sleep.vo.WeeklyComparisonVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
@@ -42,5 +43,10 @@ public class SleepAnalysisController {
     @GetMapping("/correlation")
     public Result<List<Map<String, Object>>> getCorrelationData() {
         return Result.success(sleepAnalysisService.getCorrelationData());
+    }
+
+    @GetMapping("/weekly-comparison")
+    public Result<WeeklyComparisonVO> getWeeklyComparison() {
+        return Result.success(sleepAnalysisService.getWeeklyComparison());
     }
 }
