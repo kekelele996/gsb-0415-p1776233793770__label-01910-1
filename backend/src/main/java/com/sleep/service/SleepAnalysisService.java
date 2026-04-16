@@ -1,16 +1,21 @@
 package com.sleep.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.sleep.common.BusinessException;
 import com.sleep.entity.PreSleepActivity;
 import com.sleep.entity.SleepRecord;
 import com.sleep.mapper.PreSleepActivityMapper;
 import com.sleep.mapper.SleepRecordMapper;
 import com.sleep.util.SecurityUtil;
+import com.sleep.vo.WeeklyComparisonVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
+import java.time.DayOfWeek;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -223,6 +228,91 @@ public class SleepAnalysisService {
         }
         
         return data;
+    }
+
+    public WeeklyComparisonVO getWeeklyComparison() {
+        Long userId = SecurityUtil.getCurrentUserId();
+        if (userId == null) {
+            throw new BusinessException(401, "用户未登录");
+        }
+
+        LocalDate today = LocalDate.now();
+        LocalDate currentWeekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        LocalDate currentWeekEnd = today;
+        LocalDate lastWeekStart = currentWeekStart.minusWeeks(1);
+        LocalDate lastWeekEnd = lastWeekStart.plusDays(today.getDayOfWeek().getValue() - 1);
+
+        List<SleepRecord> currentWeekRecords = sleepRecordMapper.selectList(
+                new LambdaQueryWrapper<SleepRecord>()
+                        .eq(SleepRecord::getUserId, userId)
+                        .between(SleepRecord::getRecordDate, currentWeekStart, currentWeekEnd)
+        );
+
+        List<SleepRecord> lastWeekRecords = sleepRecordMapper.selectList(
+                new LambdaQueryWrapper<SleepRecord>()
+                        .eq(SleepRecord::getUserId, userId)
+                        .between(SleepRecord::getRecordDate, lastWeekStart, lastWeekEnd)
+        );
+
+        WeeklyComparisonVO vo = new WeeklyComparisonVO();
+
+        if (currentWeekRecords.isEmpty() && lastWeekRecords.isEmpty()) {
+            vo.setHasData(false);
+            return vo;
+        }
+
+        vo.setHasData(true);
+
+        BigDecimal currentTotalDuration = calculateTotalDuration(currentWeekRecords);
+        BigDecimal lastTotalDuration = calculateTotalDuration(lastWeekRecords);
+        vo.setTotalDuration(new WeeklyComparisonVO.ComparisonItem(currentTotalDuration, lastTotalDuration));
+
+        BigDecimal currentDeepSleepRatio = calculateDeepSleepRatio(currentWeekRecords);
+        BigDecimal lastDeepSleepRatio = calculateDeepSleepRatio(lastWeekRecords);
+        vo.setDeepSleepRatio(new WeeklyComparisonVO.ComparisonItem(currentDeepSleepRatio, lastDeepSleepRatio));
+
+        BigDecimal currentQualityScore = calculateAverageQualityScore(currentWeekRecords);
+        BigDecimal lastQualityScore = calculateAverageQualityScore(lastWeekRecords);
+        vo.setQualityScore(new WeeklyComparisonVO.ComparisonItem(currentQualityScore, lastQualityScore));
+
+        return vo;
+    }
+
+    private BigDecimal calculateTotalDuration(List<SleepRecord> records) {
+        if (records.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        int total = records.stream()
+                .mapToInt(r -> r.getTotalDuration() != null ? r.getTotalDuration() : 0)
+                .sum();
+        return BigDecimal.valueOf(total);
+    }
+
+    private BigDecimal calculateDeepSleepRatio(List<SleepRecord> records) {
+        if (records.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        int totalDuration = records.stream()
+                .mapToInt(r -> r.getTotalDuration() != null ? r.getTotalDuration() : 0)
+                .sum();
+        int deepSleepDuration = records.stream()
+                .mapToInt(r -> r.getDeepSleep() != null ? r.getDeepSleep() : 0)
+                .sum();
+        if (totalDuration == 0) {
+            return BigDecimal.ZERO;
+        }
+        return BigDecimal.valueOf(deepSleepDuration * 100.0 / totalDuration);
+    }
+
+    private BigDecimal calculateAverageQualityScore(List<SleepRecord> records) {
+        if (records.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        double avg = records.stream()
+                .mapToInt(r -> r.getQualityScore() != null ? r.getQualityScore() : 0)
+                .average()
+                .orElse(0);
+        return BigDecimal.valueOf(avg);
     }
 
     private List<String> generateSuggestions(double avgScore, double avgDuration, double deepRatio) {

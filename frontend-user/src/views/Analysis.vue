@@ -16,6 +16,75 @@
       />
     </div>
     
+    <!-- 周环比对比 -->
+    <section class="weekly-comparison-section" v-if="weeklyComparison.hasData">
+      <h3 class="section-title">
+        <el-icon><TrendCharts /></el-icon>
+        周环比对比
+      </h3>
+      <div class="comparison-cards">
+        <div class="comparison-card card">
+          <div class="card-header">
+            <el-icon><Clock /></el-icon>
+            <span>总睡眠时长</span>
+          </div>
+          <div class="card-body">
+            <div class="current-value">
+              <span class="value">{{ formatDuration(weeklyComparison.totalDuration?.currentWeekValue) }}</span>
+              <span class="label">本周</span>
+            </div>
+            <div class="comparison-row">
+              <span class="last-week">上周: {{ formatDuration(weeklyComparison.totalDuration?.lastWeekValue) }}</span>
+              <span class="change" :class="getRateClass(weeklyComparison.totalDuration?.changeRate)">
+                <el-icon><ArrowUp v-if="parseFloat(weeklyComparison.totalDuration?.changeRate) > 0" /><ArrowDown v-else-if="parseFloat(weeklyComparison.totalDuration?.changeRate) < 0" /></el-icon>
+                {{ formatRate(weeklyComparison.totalDuration?.changeRate) }}
+              </span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="comparison-card card">
+          <div class="card-header">
+            <el-icon><Moon /></el-icon>
+            <span>深睡比例</span>
+          </div>
+          <div class="card-body">
+            <div class="current-value">
+              <span class="value">{{ weeklyComparison.deepSleepRatio?.currentWeekValue?.toFixed(1) }}%</span>
+              <span class="label">本周</span>
+            </div>
+            <div class="comparison-row">
+              <span class="last-week">上周: {{ weeklyComparison.deepSleepRatio?.lastWeekValue?.toFixed(1) }}%</span>
+              <span class="change" :class="getRateClass(weeklyComparison.deepSleepRatio?.changeRate)">
+                <el-icon><ArrowUp v-if="parseFloat(weeklyComparison.deepSleepRatio?.changeRate) > 0" /><ArrowDown v-else-if="parseFloat(weeklyComparison.deepSleepRatio?.changeRate) < 0" /></el-icon>
+                {{ formatRate(weeklyComparison.deepSleepRatio?.changeRate) }}
+              </span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="comparison-card card">
+          <div class="card-header">
+            <el-icon><Star /></el-icon>
+            <span>质量评分</span>
+          </div>
+          <div class="card-body">
+            <div class="current-value">
+              <span class="value">{{ weeklyComparison.qualityScore?.currentWeekValue?.toFixed(0) }}</span>
+              <span class="label">本周</span>
+            </div>
+            <div class="comparison-row">
+              <span class="last-week">上周: {{ weeklyComparison.qualityScore?.lastWeekValue?.toFixed(0) }}</span>
+              <span class="change" :class="getRateClass(weeklyComparison.qualityScore?.changeRate)">
+                <el-icon><ArrowUp v-if="parseFloat(weeklyComparison.qualityScore?.changeRate) > 0" /><ArrowDown v-else-if="parseFloat(weeklyComparison.qualityScore?.changeRate) < 0" /></el-icon>
+                {{ formatRate(weeklyComparison.qualityScore?.changeRate) }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    
     <!-- 分析报告 -->
     <div class="report-section" v-if="report.hasData">
       <!-- 概览卡片 -->
@@ -137,9 +206,10 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { getAnalysisReport, getWeekTrend, getMonthTrend, getFactorAnalysis } from '@/api/sleep'
+import { getAnalysisReport, getWeekTrend, getMonthTrend, getFactorAnalysis, getWeeklyComparison } from '@/api/sleep'
 import * as echarts from 'echarts'
 import dayjs from 'dayjs'
+import { ArrowUp, ArrowDown, Moon } from '@element-plus/icons-vue'
 
 const dateRange = ref([
   dayjs().subtract(30, 'day').format('YYYY-MM-DD'),
@@ -150,6 +220,7 @@ const report = ref({ hasData: false })
 const factorAnalysis = ref({ hasData: false })
 const trendType = ref('week')
 const trendData = ref([])
+const weeklyComparison = ref({ hasData: false })
 
 const distributionChartRef = ref()
 const stageChartRef = ref()
@@ -391,18 +462,32 @@ function initFactorChart() {
   factorChart.setOption(option)
 }
 
+function formatRate(rate) {
+  if (rate == null) return '--'
+  const r = parseFloat(rate)
+  return (r >= 0 ? '+' : '') + r.toFixed(1) + '%'
+}
+
+function getRateClass(rate) {
+  if (rate == null) return ''
+  const r = parseFloat(rate)
+  return r > 0 ? 'positive' : r < 0 ? 'negative' : ''
+}
+
 async function loadData() {
   try {
-    const [reportRes, factorRes] = await Promise.all([
+    const [reportRes, factorRes, weeklyCompRes] = await Promise.all([
       getAnalysisReport({
         startDate: dateRange.value[0],
         endDate: dateRange.value[1]
       }),
-      getFactorAnalysis()
+      getFactorAnalysis(),
+      getWeeklyComparison()
     ])
     
     report.value = reportRes.data || { hasData: false }
     factorAnalysis.value = factorRes.data || { hasData: false }
+    weeklyComparison.value = weeklyCompRes.data || { hasData: false }
     
     if (report.value.hasData) {
       setTimeout(() => {
@@ -577,6 +662,97 @@ onUnmounted(() => {
   span {
     color: $text-secondary;
     line-height: 1.6;
+  }
+}
+
+.weekly-comparison-section {
+  margin-bottom: $spacing-lg;
+}
+
+.comparison-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: $spacing-md;
+  
+  @media (max-width: $breakpoint-sm) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.comparison-card {
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: $spacing-xs;
+    margin-bottom: $spacing-md;
+    padding-bottom: $spacing-sm;
+    border-bottom: 1px solid $border-color;
+    
+    .el-icon {
+      font-size: 18px;
+      color: $primary-light;
+    }
+    
+    span {
+      font-size: $font-size-md;
+      font-weight: 600;
+      color: $text-primary;
+    }
+  }
+  
+  .card-body {
+    .current-value {
+      display: flex;
+      align-items: baseline;
+      gap: $spacing-sm;
+      margin-bottom: $spacing-sm;
+      
+      .value {
+        font-size: 28px;
+        font-weight: 700;
+        color: $text-primary;
+      }
+      
+      .label {
+        font-size: $font-size-xs;
+        color: $text-muted;
+      }
+    }
+    
+    .comparison-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      
+      .last-week {
+        font-size: $font-size-sm;
+        color: $text-muted;
+      }
+      
+      .change {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        font-size: $font-size-sm;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: $radius-sm;
+        
+        .el-icon {
+          font-size: 12px;
+        }
+        
+        &.positive {
+          color: $success-color;
+          background: rgba(76, 175, 80, 0.1);
+        }
+        
+        &.negative {
+          color: $error-color;
+          background: rgba(244, 67, 54, 0.1);
+        }
+      }
+    }
   }
 }
 
