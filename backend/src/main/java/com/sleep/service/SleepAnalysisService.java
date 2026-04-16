@@ -1,16 +1,22 @@
 package com.sleep.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.sleep.common.BusinessException;
 import com.sleep.entity.PreSleepActivity;
 import com.sleep.entity.SleepRecord;
 import com.sleep.mapper.PreSleepActivityMapper;
 import com.sleep.mapper.SleepRecordMapper;
 import com.sleep.util.SecurityUtil;
+import com.sleep.vo.WeeklyComparisonVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -223,6 +229,155 @@ public class SleepAnalysisService {
         }
         
         return data;
+    }
+
+    /**
+     * 获取周环比对比数据
+     * @return 周环比对比结果
+     */
+    public WeeklyComparisonVO getWeekOverWeekComparison() {
+        Long userId = SecurityUtil.getCurrentUserId();
+        
+        // 获取本周和上周的时间范围（周一到周日）
+        LocalDate now = LocalDate.now();
+        LocalDate currentWeekStart = now.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        LocalDate currentWeekEnd = now.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+        LocalDate lastWeekStart = currentWeekStart.minusWeeks(1);
+        LocalDate lastWeekEnd = currentWeekEnd.minusWeeks(1);
+        
+        // 查询本周数据
+        List<SleepRecord> currentWeekRecords = sleepRecordMapper.selectList(
+                new LambdaQueryWrapper<SleepRecord>()
+                        .eq(SleepRecord::getUserId, userId)
+                        .between(SleepRecord::getRecordDate, currentWeekStart, currentWeekEnd)
+        );
+        
+        // 查询上周数据
+        List<SleepRecord> lastWeekRecords = sleepRecordMapper.selectList(
+                new LambdaQueryWrapper<SleepRecord>()
+                        .eq(SleepRecord::getUserId, userId)
+                        .between(SleepRecord::getRecordDate, lastWeekStart, lastWeekEnd)
+        );
+        
+        WeeklyComparisonVO result = new WeeklyComparisonVO();
+        if (lastWeekRecords.isEmpty()) {
+            result.setHasData(false);
+            return result;
+        }
+        
+        result.setHasData(true);
+        result.setCurrentWeekStart(currentWeekStart.toString());
+        result.setCurrentWeekEnd(currentWeekEnd.toString());
+        result.setLastWeekStart(lastWeekStart.toString());
+        result.setLastWeekEnd(lastWeekEnd.toString());
+        
+        // 计算总睡眠时长环比
+        WeeklyComparisonVO.ComparisonItemVO totalDurationItem = calculateComparison(
+                calculateTotalDuration(currentWeekRecords),
+                calculateTotalDuration(lastWeekRecords)
+        );
+        result.setTotalDuration(totalDurationItem);
+        
+        // 计算深睡比例环比
+        WeeklyComparisonVO.ComparisonItemVO deepSleepRatioItem = calculateComparison(
+                calculateAverageDeepSleepRatio(currentWeekRecords),
+                calculateAverageDeepSleepRatio(lastWeekRecords)
+        );
+        result.setDeepSleepRatio(deepSleepRatioItem);
+        
+        // 计算质量评分环比
+        WeeklyComparisonVO.ComparisonItemVO qualityScoreItem = calculateComparison(
+                calculateAverageQualityScore(currentWeekRecords),
+                calculateAverageQualityScore(lastWeekRecords)
+        );
+        result.setQualityScore(qualityScoreItem);
+        
+        return result;
+    }
+    
+    /**
+     * 计算总睡眠时长（分钟）
+     */
+    private BigDecimal calculateTotalDuration(List<SleepRecord> records) {
+        if (records.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        int total = records.stream().mapToInt(SleepRecord::getTotalDuration).sum();
+        return BigDecimal.valueOf(total).setScale(1, RoundingMode.HALF_UP);
+    }
+    
+    /**
+     * 计算平均总睡眠时长（分钟）
+     */
+    private BigDecimal calculateAverageTotalDuration(List<SleepRecord> records) {
+        if (records.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        double avg = records.stream().mapToInt(SleepRecord::getTotalDuration).average().orElse(0);
+        return BigDecimal.valueOf(avg).setScale(1, RoundingMode.HALF_UP);
+    }
+    
+    /**
+     * 计算平均深睡比例（百分比）
+     */
+    private BigDecimal calculateAverageDeepSleepRatio(List<SleepRecord> records) {
+        if (records.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        double totalDuration = records.stream().mapToInt(SleepRecord::getTotalDuration).sum();
+        if (totalDuration == 0) {
+            return BigDecimal.ZERO;
+        }
+        double deepSleepTotal = records.stream().mapToInt(r -> r.getDeepSleep() != null ? r.getDeepSleep() : 0).sum();
+        double ratio = deepSleepTotal / totalDuration * 100;
+        return BigDecimal.valueOf(ratio).setScale(1, RoundingMode.HALF_UP);
+    }
+    
+    /**
+     * 计算平均质量评分
+     */
+    private BigDecimal calculateAverageQualityScore(List<SleepRecord> records) {
+        if (records.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        double avg = records.stream().mapToInt(SleepRecord::getQualityScore).average().orElse(0);
+        return BigDecimal.valueOf(avg).setScale(1, RoundingMode.HALF_UP);
+    }
+    
+    /**
+     * 计算环比项
+     */
+    private WeeklyComparisonVO.ComparisonItemVO calculateComparison(BigDecimal currentValue, BigDecimal lastValue) {
+        WeeklyComparisonVO.ComparisonItemVO item = new WeeklyComparisonVO.ComparisonItemVO();
+        item.setCurrentValue(currentValue);
+        item.setLastValue(lastValue);
+        
+        // 计算变化量
+        BigDecimal changeValue = currentValue.subtract(lastValue);
+        item.setChangeValue(changeValue.setScale(1, RoundingMode.HALF_UP));
+        
+        // 计算变化率
+        BigDecimal changeRate;
+        if (lastValue.compareTo(BigDecimal.ZERO) == 0) {
+            changeRate = BigDecimal.ZERO;
+        } else {
+            changeRate = changeValue.divide(lastValue, 3, RoundingMode.HALF_UP)
+                    .multiply(BigDecimal.valueOf(100))
+                    .setScale(1, RoundingMode.HALF_UP);
+        }
+        item.setChangeRate(changeRate);
+        
+        // 确定变化方向
+        int changeDirection = changeValue.compareTo(BigDecimal.ZERO);
+        if (changeDirection > 0) {
+            item.setChangeDirection(1);
+        } else if (changeDirection < 0) {
+            item.setChangeDirection(-1);
+        } else {
+            item.setChangeDirection(0);
+        }
+        
+        return item;
     }
 
     private List<String> generateSuggestions(double avgScore, double avgDuration, double deepRatio) {
