@@ -1,0 +1,40 @@
+# Backend
+backend/target/
+backend/*.iml
+backend/.idea/
+backend/*.log
+
+# Frontend User
+frontend-user/node_modules/
+frontend-user/dist/
+frontend-user/.vite/
+frontend-user/*.local
+
+# Frontend Admin
+frontend-admin/node_modules/
+frontend-admin/dist/
+frontend-admin/.vite/
+frontend-admin/*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Docker
+docker-compose.override.yml
